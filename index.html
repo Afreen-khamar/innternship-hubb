@@ -216,12 +216,8 @@ input::placeholder { color: #9aa3b5; }
           <label for="domain-filter">Choose a domain</label>
           <select id="domain-filter" name="domain">
             <option value="all">All domains</option>
-            <option value="Web Development">Web Development</option>
-            <option value="AI &amp; ML">AI &amp; ML</option>
-            <option value="Python">Python</option>
-            <option value="Data Science">Data Science</option>
-            <option value="UI/UX Design">UI/UX Design</option>
-            <option value="Cybersecurity">Cybersecurity</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Analytics">Analytics</option>
           </select>
         </div>
         <button class="clear-button" id="clear-filters" type="button">Clear filters</button>
@@ -259,18 +255,9 @@ input::placeholder { color: #9aa3b5; }
     </div>
   </footer>
   <script>
-const internships = [
-  { id: 1, company: "Northstar Labs", initials: "N", title: "Frontend Developer Intern", domain: "Web Development", location: "Remote", duration: "3 months", stipend: "₹8,000 / month", type: "Remote", keywords: "html css javascript react interface" },
-  { id: 2, company: "BrightPath AI", initials: "B", title: "AI / ML Intern", domain: "AI & ML", location: "Bengaluru", duration: "6 months", stipend: "₹12,000 / month", type: "Hybrid", keywords: "artificial intelligence machine learning python models" },
-  { id: 3, company: "CodeCrafters", initials: "C", title: "Python Developer Intern", domain: "Python", location: "Remote", duration: "3 months", stipend: "₹7,000 / month", type: "Remote", keywords: "backend scripting django flask automation" },
-  { id: 4, company: "DataSpring", initials: "D", title: "Junior Data Analyst Intern", domain: "Data Science", location: "Chennai", duration: "4 months", stipend: "₹10,000 / month", type: "On-site", keywords: "analytics sql excel python visualization" },
-  { id: 5, company: "PixelMint Studio", initials: "P", title: "UI/UX Design Intern", domain: "UI/UX Design", location: "Remote", duration: "3 months", stipend: "₹6,000 / month", type: "Remote", keywords: "figma wireframes prototyping user research" },
-  { id: 6, company: "SecureLayer", initials: "S", title: "Cybersecurity Intern", domain: "Cybersecurity", location: "Hyderabad", duration: "6 months", stipend: "₹9,000 / month", type: "Hybrid", keywords: "security network vulnerability ethical hacking" },
-  { id: 7, company: "Orbit Webworks", initials: "O", title: "Full Stack Developer Intern", domain: "Web Development", location: "Pune", duration: "5 months", stipend: "₹11,000 / month", type: "Hybrid", keywords: "frontend backend node javascript database" },
-  { id: 8, company: "NeuralNest", initials: "N", title: "Machine Learning Research Intern", domain: "AI & ML", location: "Remote", duration: "4 months", stipend: "₹10,000 / month", type: "Remote", keywords: "deep learning tensorflow pytorch research" },
-  { id: 9, company: "QueryWorks", initials: "Q", title: "Data Science Intern", domain: "Data Science", location: "Coimbatore", duration: "3 months", stipend: "₹8,500 / month", type: "On-site", keywords: "statistics pandas numpy data cleaning" },
-  { id: 10, company: "PyBridge", initials: "P", title: "Python Automation Intern", domain: "Python", location: "Remote", duration: "2 months", stipend: "₹5,000 / month", type: "Remote", keywords: "python automation testing scripts" }
-];
+const API_URL = "http://localhost:5000/api/internships";
+
+let internships = [];
 
 const grid = document.querySelector("#internship-grid");
 const searchInput = document.querySelector("#search-input");
@@ -296,39 +283,43 @@ function createInternshipCard(internship) {
 
   const logo = document.createElement("span");
   logo.className = "company-logo";
-  logo.textContent = internship.initials;
+  logo.textContent = (internship.company || "I").trim().charAt(0).toUpperCase();
   logo.setAttribute("aria-hidden", "true");
 
   const company = document.createElement("span");
   company.className = "company-name";
-  company.textContent = internship.company;
+  company.textContent = internship.company || "Company";
   companyLockup.append(logo, company);
 
   const workType = document.createElement("span");
   workType.className = "work-type";
-  workType.textContent = internship.type;
+  workType.textContent = internship.work_mode || "Not specified";
   top.append(companyLockup, workType);
 
   const title = document.createElement("h3");
   title.className = "card-title";
-  title.textContent = internship.title;
+  title.textContent = internship.title || "Internship";
 
   const meta = document.createElement("div");
   meta.className = "card-meta";
+
   const location = document.createElement("span");
-  location.textContent = `⌖ ${internship.location}`;
+  location.textContent = `⌖ ${internship.location || "Location not specified"}`;
+
   const duration = document.createElement("span");
-  duration.textContent = `◷ ${internship.duration}`;
+  duration.textContent = `◷ ${internship.duration || "Duration not specified"}`;
   meta.append(location, duration);
 
   const bottom = document.createElement("div");
   bottom.className = "card-bottom";
+
   const stipend = document.createElement("span");
   stipend.className = "stipend";
-  stipend.textContent = internship.stipend;
+  stipend.textContent = internship.stipend || "Stipend not specified";
+
   const domain = document.createElement("span");
   domain.className = "domain-tag";
-  domain.textContent = internship.domain;
+  domain.textContent = internship.internship_type || "General";
   bottom.append(stipend, domain);
 
   card.append(top, title, meta, bottom);
@@ -343,13 +334,16 @@ function getFilteredInternships() {
     const searchableText = [
       internship.title,
       internship.company,
-      internship.domain,
+      internship.internship_type,
       internship.location,
-      internship.keywords
-    ].join(" ").toLowerCase();
+      internship.description,
+      internship.eligibility
+    ].filter(Boolean).join(" ").toLowerCase();
 
     const matchesSearch = searchableText.includes(query);
-    const matchesDomain = selectedDomain === "all" || internship.domain === selectedDomain;
+    const matchesDomain =
+      selectedDomain === "all" || internship.internship_type === selectedDomain;
+
     return matchesSearch && matchesDomain;
   });
 }
@@ -377,10 +371,47 @@ function clearFilters() {
   searchInput.focus();
 }
 
+async function loadInternships() {
+  grid.setAttribute("aria-busy", "true");
+  resultsSummary.textContent = "Loading opportunities...";
+
+  try {
+    const response = await fetch(API_URL);
+    if (!response.ok) {
+      throw new Error(`API request failed with status ${response.status}`);
+    }
+
+    const result = await response.json();
+    if (!result.success || !Array.isArray(result.data)) {
+      throw new Error("Unexpected API response.");
+    }
+
+    internships = result.data;
+    heroCount.textContent = String(internships.length);
+    renderInternships();
+  } catch (error) {
+    console.error("Could not load internships:", error);
+    grid.replaceChildren();
+    grid.hidden = true;
+    emptyState.hidden = false;
+    emptyState.querySelector("h3").textContent = "Couldn't load internships";
+    emptyState.querySelector("p").textContent =
+      "Please check that the backend server is running at http://localhost:5000 and refresh this page.";
+    resultsSummary.textContent = "Unable to load opportunities";
+  } finally {
+    grid.setAttribute("aria-busy", "false");
+  }
+}
+
 searchInput.addEventListener("input", renderInternships);
 domainFilter.addEventListener("change", renderInternships);
 clearButton.addEventListener("click", clearFilters);
-emptyClearButton.addEventListener("click", clearFilters);
+emptyClearButton.addEventListener("click", () => {
+  emptyState.querySelector("h3").textContent = "No internships found";
+  emptyState.querySelector("p").textContent =
+    "We couldn't find a match. Try another keyword or choose a different domain.";
+  clearFilters();
+});
 
 menuToggle.addEventListener("click", () => {
   const isExpanded = menuToggle.getAttribute("aria-expanded") === "true";
@@ -395,9 +426,8 @@ mobileMenu.querySelectorAll("a").forEach((link) => {
   });
 });
 
-heroCount.textContent = String(internships.length);
 document.querySelector("#current-year").textContent = String(new Date().getFullYear());
-renderInternships();
+loadInternships();
 
   </script>
 </body>
